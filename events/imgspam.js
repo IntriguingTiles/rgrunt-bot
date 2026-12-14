@@ -14,6 +14,7 @@ let client;
 exports.register = c => {
     client = c;
     c.on("messageCreate", messageCreate);
+    c.on("messageUpdate", messageUpdate);
     c.on("interactionCreate", interactionCreate);
 };
 
@@ -22,6 +23,7 @@ exports.register = c => {
  */
 exports.deregister = c => {
     c.removeListener("messageCreate", messageCreate);
+    c.removeListener("messageUpdate", messageUpdate);
     c.removeListener("interactionCreate", interactionCreate);
 };
 
@@ -138,7 +140,7 @@ const maxDistance = 7;
  * 
  * @param {Message} msg 
  */
-async function messageCreate(msg) {
+async function detectAndHandleSpam(msg) {
     if (msg.guild.id !== "154305477323390976") return;
     if (msg.attachments.size < 2) return;
     if (msg.author.bot) return;
@@ -203,6 +205,18 @@ async function messageCreate(msg) {
     }
 }
 
+async function messageCreate(msg) {
+    detectAndHandleSpam(msg);
+}
+
+/**
+ * @param {Message} oldMsg 
+ * @param {Message} newMsg 
+ */
+async function messageUpdate(oldMsg, newMsg) {
+    if (newMsg.attachments.size > oldMsg.attachments.size) detectAndHandleSpam(newMsg);
+}
+
 /**
  * 
  * @param {Interaction} intr 
@@ -216,9 +230,9 @@ async function interactionCreate(intr) {
         await intr.deferReply();
         try {
             await intr.guild.members.kick(target, `Scam (kicked by ${intr.user.username} (${intr.user.id}))`);
-            return intr.followUp({ content: `Kicked <@${target}>.` });
+            return intr.followUp({ content: `${intr.user}: kicked <@${target}>.` });
         } catch {
-            return intr.followUp({ content: `Failed to kick <@${target}>.` });
+            return intr.followUp({ content: `${intr.user}: failed to kick <@${target}>.` });
         }
     }
 }
